@@ -36,7 +36,7 @@ flowchart TD
 - Logs safe auth diagnostics (header presence, scheme, JWT segment count, error type) without ever logging tokens or secrets.
 
 ### 4. Gemini Streaming Agent (`app/agent.py`)
-- Connects to `http://localhost:8001/mcp` over Streamable HTTP using the authenticated user's Bearer token and dynamically exposes all 8 MCP tools to `gemini-3.5-flash-lite` via `google-genai`.
+- Connects to the MCP server configured by `MCP_SERVER_URL` (default `http://localhost:8001/mcp`) over Streamable HTTP using the authenticated user's Bearer token and dynamically exposes all 8 MCP tools to `gemini-3.5-flash-lite` via `google-genai`.
 - Emits structured SSE events: `token`, `tool_call`, `tool_result`, `cart_updated`, `preview_ready`, `error`, and `done` (with real Gemini `usage_metadata`).
 - Uses lossless columnar compaction (`fields` + row arrays) for `search_restaurants` and `get_menu` responses sent to Gemini only, preserving every restaurant, dish ID (including duplicate-looking dishes), and safety field while leaving full dict payloads untouched in SSE `tool_result` events.
 - Implements bounded retry (max 3 attempts) with exponential backoff, jitter, and `Retry-After` handling for transient `429`, `503`, and temporary network errors — only retrying when no tokens or tool calls have been emitted yet so MCP tools are never replayed.
