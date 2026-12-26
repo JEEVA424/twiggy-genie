@@ -255,3 +255,100 @@ console.log(JSON.stringify({{
     assert out["missing_dish_allergens"] is True
     assert out["missing_veg_type_for_veg"] is False
     assert out["missing_veg_type_for_jain"] is False
+
+
+def test_build_menu_cards_renders_all_10_safe_dishes_and_keeps_distinct_ids(web_client):
+    import json
+    import shutil
+    import subprocess
+
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node not installed")
+
+    # Verify no .slice(0, 8) cap remains and execute real buildMenuCards() with a minimal DOM stub.
+    script = r"""
+const fs = require("fs");
+const src = fs.readFileSync("app/static/app.js", "utf8");
+const normMatch = src.match(/function normalizeAllergen\(s\) \{[\s\S]*?\n  \}/);
+const escapeMatch = src.match(/function escapeHtml\(value\) \{[\s\S]*?\n  \}/);
+const formatMatch = src.match(/function formatINR\(amount\) \{[\s\S]*?\n  \}/);
+const filterMatch = src.match(/function isDishSafeForProfile\(dish, profile\) \{[\s\S]*?\n  \}/);
+const buildMatch = src.match(/function buildMenuCards\(menuPayload\) \{[\s\S]*?\n  \}/);
+if (!normMatch || !escapeMatch || !formatMatch || !filterMatch || !buildMatch) {
+  throw new Error("Required functions not found in app.js");
+}
+
+function makeEl(tag) {
+  return {
+    tagName: tag.toUpperCase(),
+    className: "",
+    textContent: "",
+    innerHTML: "",
+    children: [],
+    appendChild(child) {
+      this.children.push(child);
+      return child;
+    },
+    querySelector(sel) {
+      if (sel === ".add-dish-btn") return { disabled: false, addEventListener() {} };
+      if (sel === ".dish-feedback") return { textContent: "", classList: { remove() {}, add() {} } };
+      return null;
+    },
+  };
+}
+const document = { createElement: makeEl };
+const state = { profile: { diet: "veg", allergens: ["peanut"], city: "Chennai", budget: 500 } };
+const el = { sidebarNotice: {} };
+const apiFetch = async () => ({ items: [], total: 0 });
+const renderCart = () => {};
+const showBanner = () => {};
+
+eval([
+  normMatch[0],
+  escapeMatch[0],
+  formatMatch[0],
+  filterMatch[0],
+  buildMatch[0],
+].join("\n"));
+
+// 25 dishes total: 10 safe veg peanut-free (including two distinct IDs with the same name),
+// 10 nonveg, 3 egg, and 2 veg with peanuts.
+const safeDishes = Array.from({ length: 10 }, (_, i) => ({
+  id: `D_SAFE_${i + 1}`,
+  name: i < 2 ? "Rava Upma" : `Veg Dish ${i + 1}`,
+  veg_type: "veg",
+  jain_friendly: true,
+  allergens: [],
+  price: 150 + i * 10,
+  prep_minutes: 15,
+}));
+const unsafeDishes = [
+  ...Array.from({ length: 10 }, (_, i) => ({ id: `D_NV_${i + 1}`, name: `Chicken ${i + 1}`, veg_type: "nonveg", jain_friendly: false, allergens: [], price: 250 })),
+  ...Array.from({ length: 3 }, (_, i) => ({ id: `D_EGG_${i + 1}`, name: `Egg ${i + 1}`, veg_type: "egg", jain_friendly: false, allergens: [], price: 200 })),
+  ...Array.from({ length: 2 }, (_, i) => ({ id: `D_PN_${i + 1}`, name: `Peanut Dish ${i + 1}`, veg_type: "veg", jain_friendly: true, allergens: ["peanuts"], price: 180 })),
+];
+
+const nodeResult = buildMenuCards({
+  restaurant: { id: "R012", name: "Desi House 12", city: "Chennai", is_open: true },
+  dishes: [...safeDishes, ...unsafeDishes],
+});
+const head = nodeResult.children[0];
+const grid = nodeResult.children[1];
+const renderedNames = grid.children.map((card) => {
+  const m = card.innerHTML.match(/<h5 class="dish-name">([^<]+)<\/h5>/);
+  return m ? m[1] : null;
+});
+console.log(JSON.stringify({
+  headHtml: head.innerHTML,
+  cardCount: grid.children.length,
+  ravaCount: renderedNames.filter((n) => n === "Rava Upma").length,
+  hasUnsafe: renderedNames.some((n) => /Chicken|Egg|Peanut/.test(n || "")),
+}));
+"""
+    proc = subprocess.run([node, "-e", script], capture_output=True, text=True, check=True)
+    out = json.loads(proc.stdout.strip())
+    assert "10 safe of 25 dishes" in out["headHtml"]
+    assert out["cardCount"] == 10
+    assert out["ravaCount"] == 2
+    assert out["hasUnsafe"] is False

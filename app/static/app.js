@@ -519,7 +519,7 @@
     const grid = document.createElement("div");
     grid.className = "dish-list";
 
-    for (const d of safeDishes.slice(0, 8)) {
+    for (const d of safeDishes) {
       const card = document.createElement("article");
       card.className = "dish-card";
       const vegCls = d.veg_type === "nonveg" ? "nonveg" : d.veg_type === "egg" ? "egg" : "";
