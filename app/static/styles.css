@@ -407,6 +407,38 @@ html, body {
   border-radius: 4px;
 }
 
+.md-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin: 8px 0;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+}
+
+.md-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.md-table th, .md-table td {
+  padding: 8px 11px;
+  text-align: left;
+  border-bottom: 1px solid var(--rule);
+}
+
+.md-table th {
+  background: var(--sand-soft);
+  color: var(--forest);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.md-table tr:last-child td {
+  border-bottom: none;
+}
+
 /* Rich Interactive Restaurant & Dish Cards */
 .rich-cards-wrap {
   width: 100%;

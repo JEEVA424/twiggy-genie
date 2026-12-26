@@ -352,3 +352,45 @@ console.log(JSON.stringify({
     assert out["cardCount"] == 10
     assert out["ravaCount"] == 2
     assert out["hasUnsafe"] is False
+
+
+def test_markdown_table_rendering_and_xss_escaping(web_client):
+    import shutil
+    import subprocess
+
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node not installed")
+
+    script = r"""
+const fs = require("fs");
+const src = fs.readFileSync("app/static/app.js", "utf8");
+const escMatch = src.match(/function escapeHtml\(value\) \{[\s\S]*?\n  \}/);
+const mdMatch = src.match(/function renderMarkdown\(raw\) \{[\s\S]*?\n  \}/);
+if (!escMatch || !mdMatch) throw new Error("Markdown functions not found in app.js");
+eval(escMatch[0] + "\n" + mdMatch[0]);
+
+const md = [
+  "| Dish | Price |",
+  "|---|---|",
+  "| **Idli** | ₹120 |",
+  "| <script>alert(1)</script> | ₹150 |",
+].join("\n");
+const html = renderMarkdown(md);
+console.log(html);
+"""
+    proc = subprocess.run([node, "-e", script], capture_output=True, text=True, check=True)
+    html = proc.stdout
+    assert "<table class=\"md-table\">" in html
+    assert "<th>Dish</th>" in html
+    assert "<th>Price</th>" in html
+    assert "<strong>Idli</strong>" in html
+    assert "<script>" not in html
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html
+
+
+def test_all_profile_switch_handlers_call_reset_session_view(web_client):
+    js = web_client.get("/static/app.js").text
+    assert "function resetSessionView()" in js
+    # Quick Profile, Sign In, Sign Up, and Sign Out must all clear stale menu cards/chat/orders
+    assert js.count("resetSessionView();") >= 4

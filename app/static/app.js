@@ -93,12 +93,43 @@
         .replace(/`([^`]+)`/g, "<code>$1</code>")
         .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
 
-    for (const line of lines) {
-      const trimmed = line.trim();
+    const isTableSep = (line) =>
+      /^\|?(\s*:?-{2,}:?\s*\|)+\s*:?-{2,}:?\s*\|?$/.test(line.trim());
+
+    const splitTableRow = (line) => {
+      let s = line.trim();
+      if (s.startsWith("|")) s = s.slice(1);
+      if (s.endsWith("|")) s = s.slice(0, -1);
+      return s.split("|").map((cell) => inline(cell.trim()));
+    };
+
+    for (let i = 0; i < lines.length; i++) {
+      const trimmed = lines[i].trim();
       if (!trimmed) {
         closeList();
         continue;
       }
+
+      // Markdown table: header row with "|" followed by separator row "|---|---|"
+      if (trimmed.includes("|") && i + 1 < lines.length && isTableSep(lines[i + 1])) {
+        closeList();
+        const headers = splitTableRow(trimmed);
+        out.push('<div class="md-table-wrap"><table class="md-table"><thead><tr>');
+        for (const h of headers) out.push(`<th>${h}</th>`);
+        out.push("</tr></thead><tbody>");
+        i += 2;
+        while (i < lines.length && lines[i].trim() && lines[i].includes("|")) {
+          const cells = splitTableRow(lines[i]);
+          out.push("<tr>");
+          for (const c of cells) out.push(`<td>${c}</td>`);
+          out.push("</tr>");
+          i++;
+        }
+        out.push("</tbody></table></div>");
+        i -= 1;
+        continue;
+      }
+
       if (/^###\s+/.test(trimmed)) {
         closeList();
         out.push(`<h3>${inline(trimmed.replace(/^###\s+/, ""))}</h3>`);
@@ -918,6 +949,20 @@
       .map((s) => s.trim())
       .filter(Boolean);
 
+  function resetSessionView() {
+    state.history = [];
+    clearPreview();
+    if (state.orderPollId) {
+      clearInterval(state.orderPollId);
+      state.orderPollId = null;
+    }
+    el.orderCard.classList.add("hidden");
+    el.messages.innerHTML = "";
+    el.emptyState.classList.remove("hidden");
+    showBanner(el.chatErrorBanner, "");
+    showBanner(el.sidebarNotice, "");
+  }
+
   el.quickProfileForm.addEventListener("submit", async (e) => {
     e.preventDefault();
     showBanner(el.authError, "");
@@ -933,11 +978,7 @@
         }),
       });
       setToken(data.token);
-      state.history = [];
-      clearPreview();
-      el.orderCard.classList.add("hidden");
-      el.messages.innerHTML = "";
-      el.emptyState.classList.remove("hidden");
+      resetSessionView();
       await loadSession();
     } catch (err) {
       showBanner(el.authError, err.message, "error");
@@ -957,8 +998,7 @@
         }),
       });
       setToken(data.token);
-      state.history = [];
-      clearPreview();
+      resetSessionView();
       await loadSession();
     } catch (err) {
       showBanner(el.authError, err.message, "error");
@@ -982,8 +1022,7 @@
         }),
       });
       setToken(data.token);
-      state.history = [];
-      clearPreview();
+      resetSessionView();
       await loadSession();
     } catch (err) {
       showBanner(el.authError, err.message, "error");
@@ -993,15 +1032,7 @@
   el.signOutBtn.addEventListener("click", () => {
     setToken("");
     state.profile = null;
-    state.history = [];
-    clearPreview();
-    if (state.orderPollId) {
-      clearInterval(state.orderPollId);
-      state.orderPollId = null;
-    }
-    el.orderCard.classList.add("hidden");
-    el.messages.innerHTML = "";
-    el.emptyState.classList.remove("hidden");
+    resetSessionView();
     renderCart({ items: [], total: 0, currency: "INR" });
     updateProfileUI();
   });
