@@ -182,3 +182,76 @@ def test_frontend_auth_cart_preview_confirm_cancel_flow(web_client):
     cancelled = web_client.post(f"/api/orders/{order_id}/cancel", headers=headers)
     assert cancelled.status_code == 200
     assert cancelled.json()["status"] == "CANCELLED"
+
+
+def test_frontend_menu_filter_covers_all_diets_and_allergens(web_client):
+    import json
+    import shutil
+    import subprocess
+
+    js_res = web_client.get("/static/app.js")
+    assert js_res.status_code == 200
+    js = js_res.text
+    assert "isDishSafeForProfile" in js
+    assert "No dishes on this menu match your current diet and allergen profile." in js
+
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node not installed")
+
+    # Execute the actual normalizeAllergen and isDishSafeForProfile functions from app.js
+    script = f"""
+const fs = require("fs");
+const src = fs.readFileSync("app/static/app.js", "utf8");
+const normMatch = src.match(/function normalizeAllergen\\(s\\) \\{{[\\s\\S]*?\\n  \\}}/);
+const filterMatch = src.match(/function isDishSafeForProfile\\(dish, profile\\) \\{{[\\s\\S]*?\\n  \\}}/);
+if (!normMatch || !filterMatch) throw new Error("Filter functions not found in app.js");
+eval(normMatch[0] + "\\n" + filterMatch[0]);
+
+const dishes = [
+  {{ id: "D1", name: "Jain Idli", veg_type: "veg", jain_friendly: true, allergens: [], price: 150 }},
+  {{ id: "D2", name: "Masala Dosa", veg_type: "veg", jain_friendly: false, allergens: [], price: 1200 }},
+  {{ id: "D3", name: "Lemon Rice", veg_type: "veg", jain_friendly: true, allergens: ["peanuts"], price: 180 }},
+  {{ id: "D4", name: "Egg Fried Rice", veg_type: "egg", jain_friendly: false, allergens: [], price: 220 }},
+  {{ id: "D5", name: "Chettinad Chicken", veg_type: "nonveg", jain_friendly: false, allergens: [], price: 320 }},
+  {{ id: "D6", name: "Prawn Curry", veg_type: "nonveg", jain_friendly: false, allergens: ["shellfish"], price: 420 }},
+];
+
+const ids = (profile) => dishes.filter((d) => isDishSafeForProfile(d, profile)).map((d) => d.id);
+console.log(JSON.stringify({{
+  veg_peanut: ids({{ diet: "veg", allergens: ["peanut"], budget: 500 }}),
+  jain_no_allergen: ids({{ diet: "jain", allergens: [], budget: 500 }}),
+  egg_peanut: ids({{ diet: "eggetarian", allergens: ["peanut"], budget: 500 }}),
+  nonveg_shellfish: ids({{ diet: "nonveg", allergens: ["shellfish"], budget: 500 }}),
+  nonveg_none: ids({{ diet: "nonveg", allergens: [], budget: 500 }}),
+  all_blocked: ids({{ diet: "jain", allergens: ["peanut"], budget: 500 }}).filter((x) => x === "D3"),
+  null_profile: dishes.filter((d) => isDishSafeForProfile(d, null)).map((d) => d.id),
+  missing_diet: dishes.filter((d) => isDishSafeForProfile(d, {{ allergens: [] }})).map((d) => d.id),
+  invalid_diet: dishes.filter((d) => isDishSafeForProfile(d, {{ diet: "vegan", allergens: [] }})).map((d) => d.id),
+  missing_profile_allergens: isDishSafeForProfile({{ id: "X1", veg_type: "veg", jain_friendly: true, allergens: [] }}, {{ diet: "veg" }}),
+  missing_dish_allergens: isDishSafeForProfile({{ id: "X2", veg_type: "veg", jain_friendly: true }}, {{ diet: "veg", allergens: ["peanut"] }}),
+  missing_veg_type_for_veg: isDishSafeForProfile({{ id: "X3", allergens: [] }}, {{ diet: "veg", allergens: [] }}),
+  missing_veg_type_for_jain: isDishSafeForProfile({{ id: "X4", jain_friendly: true, allergens: [] }}, {{ diet: "jain", allergens: [] }}),
+}}));
+"""
+    proc = subprocess.run([node, "-e", script], capture_output=True, text=True, check=True)
+    out = json.loads(proc.stdout.strip())
+    # veg + peanut hides D3 (peanuts), D4 (egg), D5 (nonveg), D6 (nonveg); does NOT hide D2 (price 1200)
+    assert out["veg_peanut"] == ["D1", "D2"]
+    # jain allows only jain_friendly veg dishes
+    assert out["jain_no_allergen"] == ["D1", "D3"]
+    # eggetarian allows veg + egg, blocks peanut & nonveg
+    assert out["egg_peanut"] == ["D1", "D2", "D4"]
+    # nonveg + shellfish allows veg/egg/nonveg except shellfish
+    assert out["nonveg_shellfish"] == ["D1", "D2", "D3", "D4", "D5"]
+    # nonveg + no allergens shows complete menu
+    assert out["nonveg_none"] == ["D1", "D2", "D3", "D4", "D5", "D6"]
+    assert out["all_blocked"] == []
+    # Fail-closed edge cases
+    assert out["null_profile"] == []
+    assert out["missing_diet"] == []
+    assert out["invalid_diet"] == []
+    assert out["missing_profile_allergens"] is True
+    assert out["missing_dish_allergens"] is True
+    assert out["missing_veg_type_for_veg"] is False
+    assert out["missing_veg_type_for_jain"] is False

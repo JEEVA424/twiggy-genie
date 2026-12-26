@@ -469,27 +469,57 @@
     return section;
   }
 
+  function isDishSafeForProfile(dish, profile) {
+    if (!dish || !profile) return false;
+    const validDiets = new Set(["veg", "jain", "eggetarian", "nonveg"]);
+    const diet = String(profile.diet || "").trim().toLowerCase();
+    if (!validDiets.has(diet)) return false;
+    const vegType = String(dish.veg_type || "").trim().toLowerCase();
+    if (diet === "veg" && vegType !== "veg") return false;
+    if (diet === "jain" && (vegType !== "veg" || !dish.jain_friendly)) return false;
+    if (diet === "eggetarian" && vegType === "nonveg") return false;
+    const profileAllergens = Array.isArray(profile.allergens) ? profile.allergens : [];
+    const dishAllergensRaw = Array.isArray(dish.allergens) ? dish.allergens : [];
+    const blocked = new Set(profileAllergens.map(normalizeAllergen).filter(Boolean));
+    const dishAllergens = dishAllergensRaw.map(normalizeAllergen).filter(Boolean);
+    if (dishAllergens.some((a) => blocked.has(a))) return false;
+    return true;
+  }
+
   function buildMenuCards(menuPayload) {
     const rest = menuPayload && menuPayload.restaurant;
     const dishes = menuPayload && menuPayload.dishes;
     if (!rest || !Array.isArray(dishes) || dishes.length === 0) return null;
 
-    const userBlocked = new Set((state.profile?.allergens || []).map(normalizeAllergen));
+    const safeDishes = dishes.filter((d) => isDishSafeForProfile(d, state.profile));
+    const hiddenCount = dishes.length - safeDishes.length;
+    const userBlocked = new Set((state.profile?.allergens || []).map(normalizeAllergen).filter(Boolean));
     const section = document.createElement("div");
     section.className = "rich-cards-wrap";
 
     const head = document.createElement("div");
     head.className = "menu-header-bar";
+    const countLabel = hiddenCount > 0
+      ? `${safeDishes.length} safe of ${dishes.length} dishes`
+      : `${safeDishes.length} dishes`;
     head.innerHTML = `
       <h4 class="menu-title">${escapeHtml(rest.name)} Menu</h4>
-      <span class="rest-meta">${rest.is_open ? "Open now" : "Closed"} · ${dishes.length} dishes</span>
+      <span class="rest-meta">${rest.is_open ? "Open now" : "Closed"} · ${countLabel}</span>
     `;
     section.appendChild(head);
+
+    if (safeDishes.length === 0) {
+      const empty = document.createElement("p");
+      empty.className = "muted-empty";
+      empty.textContent = "No dishes on this menu match your current diet and allergen profile.";
+      section.appendChild(empty);
+      return section;
+    }
 
     const grid = document.createElement("div");
     grid.className = "dish-list";
 
-    for (const d of dishes.slice(0, 8)) {
+    for (const d of safeDishes.slice(0, 8)) {
       const card = document.createElement("article");
       card.className = "dish-card";
       const vegCls = d.veg_type === "nonveg" ? "nonveg" : d.veg_type === "egg" ? "egg" : "";
