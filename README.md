@@ -71,15 +71,34 @@ cp .env.example .env
 Configure `.env` (never commit `.env` or real keys):
 | Variable | Purpose | Default |
 |---|---|---|
-| `DATABASE_URL` | SQLAlchemy database URL | `sqlite:///./twiggy.db` |
-| `JWT_SECRET` | HS256 signing secret (set a strong random value in production) | `dev-only-change-me` |
+| `ENV` | Set to `production` to enforce strict `JWT_SECRET` validation | `development` |
+| `DATABASE_URL` | SQLAlchemy database URL (`postgres://` / `postgresql://` normalized to `postgresql+psycopg://`) | `sqlite:///./twiggy.db` |
+| `JWT_SECRET` | HS256 signing secret (must be >= 16 random chars when `ENV=production`) | `dev-only-change-me` |
 | `TOKEN_TTL_MINUTES` | Bearer JWT expiration | `1440` |
 | `CONFIRMATION_TTL_SECONDS` | Order preview confirmation expiration | `300` |
 | `GEMINI_API_KEY` | Google Gemini API key (server-side only) | *(required for live chat)* |
 | `GEMINI_MODEL` | Gemini model ID | `gemini-3.5-flash-lite` |
 | `MCP_SERVER_URL` | Streamable HTTP MCP endpoint | `http://localhost:8001/mcp` |
+| `MCP_HOST` | MCP server bind host | `0.0.0.0` |
+| `MCP_PORT` | MCP server port (falls back to `PORT` injected by Render) | `8001` |
+| `MCP_ALLOWED_HOSTS` | Comma-separated allowed `Host` headers (auto-includes `RENDER_EXTERNAL_HOSTNAME`) | *(empty)* |
+| `MCP_ALLOWED_ORIGINS` | Comma-separated allowed `Origin` headers (auto-includes `https://<RENDER_EXTERNAL_HOSTNAME>`) | *(empty)* |
 | `AGENT_MAX_STEPS` | Max tool-calling turns per request | `8` |
 | `AGENT_TIMEOUT_SECONDS` | Timeout for Gemini/MCP calls | `60` |
+
+## Render Deployment (Production)
+Deploy two Web Services sharing one managed PostgreSQL database:
+1. **Managed PostgreSQL:** Create a Render PostgreSQL instance and copy its Internal Database URL.
+2. **MCP Server Service:**
+   - Build command: `pip install -e .`
+   - Start command: `python -m app.mcp_server`
+   - Environment: `ENV=production`, `DATABASE_URL=<postgres-url>`, `JWT_SECRET=<strong-random-secret>`, `TOKEN_TTL_MINUTES=1440`, `CONFIRMATION_TTL_SECONDS=300`
+   - `PORT` and `RENDER_EXTERNAL_HOSTNAME` are injected automatically by Render; DNS-rebinding protection remains enabled (`enable_dns_rebinding_protection=True`).
+3. **FastAPI Web Service (API + Web UI):**
+   - Build command: `pip install -e .`
+   - Start command: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+   - Health check path: `/health`
+   - Environment: `ENV=production`, `DATABASE_URL=<same-postgres-url>`, `JWT_SECRET=<same-strong-random-secret>`, `GEMINI_API_KEY=<rotated-key>`, `GEMINI_MODEL=gemini-3.5-flash-lite`, `MCP_SERVER_URL=https://<mcp-service>.onrender.com/mcp`, `AGENT_MAX_STEPS=8`, `AGENT_TIMEOUT_SECONDS=60`
 
 Start both servers in separate terminals:
 ```bash

@@ -63,8 +63,9 @@ flowchart TD
 - Redacts JWTs, Bearer headers, and API keys before printing or writing JSON/Markdown reports to `eval/reports/`.
 
 ## Trade-offs & Limitations
-- SQLite is used for zero-setup local evaluation; PostgreSQL is recommended for production deployment.
+- SQLite is used for zero-setup local evaluation; managed PostgreSQL (`psycopg` driver) is supported and recommended for Render/production (`postgres://` and `postgresql://` URLs are automatically normalized to `postgresql+psycopg://` with `pool_pre_ping=True`).
+- When `ENV=production`, startup refuses missing, default, placeholder, or short (`< 16` char) `JWT_SECRET` values.
+- MCP transport security keeps `enable_dns_rebinding_protection=True` in both local and Render deployments, automatically allowing `RENDER_EXTERNAL_HOSTNAME` (and any `MCP_ALLOWED_HOSTS` / `MCP_ALLOWED_ORIGINS`) alongside loopback hosts.
 - Travel ETA uses straight-line Haversine distance (or a 20-minute fallback when user coordinates are unset) rather than a live maps API.
 - Order lifecycle progression is simulated on poll (one stage per 30 seconds).
 - The 25/25 effective evaluation standing was achieved across three runs (`eval_20261226T065950Z`, `eval_20261226T072330Z`, and `eval_20261226T073623Z`) due to transient Gemini API `429` limits during the first unpaced run.
-- Production deployment is not yet configured.

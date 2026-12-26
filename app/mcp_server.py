@@ -18,7 +18,14 @@ except ModuleNotFoundError:
     from mcp.server.mcpserver import MCPServer as _MCPServer, Context
     _MCP_V2 = True
 
-from .config import JWT_SECRET
+from .config import (
+    JWT_SECRET,
+    MCP_ALLOWED_HOSTS,
+    MCP_ALLOWED_ORIGINS,
+    MCP_HOST,
+    MCP_PORT,
+    RENDER_EXTERNAL_HOSTNAME,
+)
 from .db import SessionLocal
 from .models import User
 from .schemas import (
@@ -227,13 +234,55 @@ def cancel_order(
         return CancelOrderResponse.model_validate(data)
 
 
+def build_transport_security(
+    allowed_hosts: list[str] | None = None,
+    allowed_origins: list[str] | None = None,
+    render_hostname: str | None = None,
+):
+    """Build TransportSecuritySettings with DNS-rebinding protection ALWAYS enabled.
+
+    Returns None when no public hostname/origin is configured so the MCP SDK keeps
+    its default loopback protection intact for local development.
+    """
+    hosts = list(MCP_ALLOWED_HOSTS if allowed_hosts is None else allowed_hosts)
+    origins = list(MCP_ALLOWED_ORIGINS if allowed_origins is None else allowed_origins)
+    r_host = (RENDER_EXTERNAL_HOSTNAME if render_hostname is None else render_hostname).strip()
+
+    if r_host:
+        if r_host not in hosts:
+            hosts.append(r_host)
+        r_host_port = f"{r_host}:443"
+        if r_host_port not in hosts:
+            hosts.append(r_host_port)
+        r_origin = f"https://{r_host}"
+        if r_origin not in origins:
+            origins.append(r_origin)
+
+    if not hosts and not origins:
+        return None
+
+    from mcp.server.transport_security import TransportSecuritySettings
+
+    loopback_hosts = ["localhost", "127.0.0.1", "localhost:*", "127.0.0.1:*"]
+    for h in loopback_hosts:
+        if h not in hosts:
+            hosts.append(h)
+
+    return TransportSecuritySettings(
+        enable_dns_rebinding_protection=True,
+        allowed_hosts=hosts,
+        allowed_origins=origins,
+    )
+
+
 if __name__ == "__main__":
     if _MCP_V2:
         mcp.run(
             transport="streamable-http",
-            host="0.0.0.0",
-            port=8001,
+            host=MCP_HOST,
+            port=MCP_PORT,
             streamable_http_path="/mcp",
+            transport_security=build_transport_security(),
         )
     else:
         mcp.run(transport="streamable-http")
