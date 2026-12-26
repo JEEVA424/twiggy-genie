@@ -382,3 +382,97 @@ def test_system_instruction_covers_large_quantity_budget_and_2000_limit():
     assert "never invent a price" in instruction.lower()
 
 
+@pytest.mark.parametrize(
+    "diet,allergens,expected_ids,expected_excluded",
+    [
+        ("veg", ["peanut"], ["D1", "D2"], 4),
+        ("jain", [], ["D1", "D3"], 4),
+        ("eggetarian", ["peanut"], ["D1", "D2", "D4"], 3),
+        ("nonveg", ["shellfish"], ["D1", "D2", "D3", "D4", "D5"], 1),
+        ("nonveg", [], ["D1", "D2", "D3", "D4", "D5", "D6"], 0),
+    ],
+)
+def test_compact_menu_filters_unsafe_dishes_for_gemini_by_profile(
+    diet, allergens, expected_ids, expected_excluded
+):
+    menu_payload = {
+        "restaurant": {"id": "R001", "name": "Test Kitchen", "city": "Chennai", "is_open": True},
+        "dishes": [
+            {"id": "D1", "name": "Jain Idli", "veg_type": "veg", "jain_friendly": True, "spice_level": 1, "allergens": [], "price": 120, "prep_minutes": 10, "rating": 4.6},
+            {"id": "D2", "name": "Masala Dosa", "veg_type": "veg", "jain_friendly": False, "spice_level": 2, "allergens": [], "price": 180, "prep_minutes": 15, "rating": 4.5},
+            {"id": "D3", "name": "Lemon Rice", "veg_type": "veg", "jain_friendly": True, "spice_level": 2, "allergens": ["peanuts"], "price": 160, "prep_minutes": 12, "rating": 4.4},
+            {"id": "D4", "name": "Egg Fried Rice", "veg_type": "egg", "jain_friendly": False, "spice_level": 2, "allergens": [], "price": 220, "prep_minutes": 15, "rating": 4.3},
+            {"id": "D5", "name": "Chettinad Chicken", "veg_type": "nonveg", "jain_friendly": False, "spice_level": 3, "allergens": [], "price": 320, "prep_minutes": 20, "rating": 4.7},
+            {"id": "D6", "name": "Prawn Curry", "veg_type": "nonveg", "jain_friendly": False, "spice_level": 3, "allergens": ["shellfish"], "price": 420, "prep_minutes": 20, "rating": 4.8},
+        ],
+    }
+    user = User(id=1, diet=diet, allergens=allergens, city="Chennai", budget=500)
+    compact = agent._compact_tool_response_for_model("get_menu", False, menu_payload, user=user)
+    fields = compact["fields"]
+    ids = [row[fields.index("id")] for row in compact["dishes"]]
+    assert ids == expected_ids
+    assert compact["excluded_count"] == expected_excluded
+    # Original MCP payload stays completely intact
+    assert len(menu_payload["dishes"]) == 6
+    # Unsafe dish names must not appear anywhere in the filtered Gemini payload
+    excluded_names = {d["name"] for d in menu_payload["dishes"] if d["id"] not in expected_ids}
+    serialized = json.dumps(compact)
+    for unsafe_name in excluded_names:
+        assert unsafe_name not in serialized
+
+
+def test_sse_tool_result_preserves_full_menu_while_gemini_excludes_unsafe(live_mcp_env, monkeypatch):
+    client, session_factory, (u1_id, _) = live_mcp_env
+    # Add a chicken dish and peanut dish to R500 for user 1 (veg + peanut allergy)
+    with session_factory() as db:
+        db.add_all([
+            Dish(id="D502", restaurant_id="R500", name="Chettinad Chicken", veg_type="nonveg", jain_friendly=False, spice_level=3, allergens=[], price=280, prep_minutes=20, rating=4.5),
+            Dish(id="D503", restaurant_id="R500", name="Lemon Rice", veg_type="veg", jain_friendly=True, spice_level=2, allergens=["peanuts"], price=140, prep_minutes=12, rating=4.3),
+        ])
+        db.commit()
+
+    token1 = create_token(u1_id)
+    captured_responses = []
+    idx = {"i": 0}
+    turns = [
+        [SimpleNamespace(text=None, function_call=SimpleNamespace(name="get_menu", args={"restaurant_id": "R500"}))],
+        [SimpleNamespace(text="Safe menu loaded.", function_call=None)],
+    ]
+
+    async def generate_content_stream(*, model, contents, config):
+        if idx["i"] == 1:
+            for part in contents[-1].parts:
+                fr = getattr(part, "function_response", None)
+                if fr is not None:
+                    captured_responses.append(fr.response)
+        parts = turns[idx["i"]]
+        idx["i"] += 1
+
+        async def _gen():
+            for p in parts:
+                yield SimpleNamespace(candidates=[SimpleNamespace(content=SimpleNamespace(parts=[p]))])
+
+        return _gen()
+
+    fake_client = SimpleNamespace(aio=SimpleNamespace(models=SimpleNamespace(generate_content_stream=generate_content_stream)))
+    monkeypatch.setattr(agent, "_create_genai_client", lambda api_key: fake_client)
+
+    res = client.post(
+        "/api/chat/stream",
+        json={"message": "Show menu for R500", "confirm_order": False},
+        headers={"Authorization": f"Bearer {token1}"},
+    )
+    assert res.status_code == 200
+    events = _parse_sse(res.text)
+    menu_evt = next(e for e in events if e["event"] == "tool_result" and e["data"]["name"] == "get_menu")
+    # Original MCP SSE tool_result keeps ALL 3 dishes
+    assert {d["id"] for d in menu_evt["data"]["result"]["dishes"]} == {"D501", "D502", "D503"}
+    # Gemini receives ONLY the safe veg peanut-free dish (D501) plus excluded_count=2
+    assert len(captured_responses) == 1
+    gem_resp = captured_responses[0]
+    assert gem_resp["excluded_count"] == 2
+    assert [row[0] for row in gem_resp["dishes"]] == ["D501"]
+    assert "Chettinad Chicken" not in json.dumps(gem_resp)
+    assert "Lemon Rice" not in json.dumps(gem_resp)
+
+

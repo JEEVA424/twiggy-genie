@@ -9,6 +9,7 @@ import json
 import logging
 import random
 from collections.abc import AsyncIterator
+from types import SimpleNamespace
 from typing import Any
 
 import httpx2
@@ -24,6 +25,7 @@ from .config import (
     GEMINI_MODEL,
     MCP_SERVER_URL,
 )
+from .guardrails import validate_dish_for_user
 from .models import User
 from .schemas import ChatMessage
 
@@ -110,6 +112,7 @@ TOOL EFFICIENCY & SAFETY:
 - For search_restaurants, pass `cuisine` ONLY for actual broad categories: Biryani, Chinese, Desserts, Healthy, North Indian, Seafood, South Indian, Street Food. Never pass dish preferences, spice levels, or diet terms (such as spicy, Jain, veg, or curry) as `cuisine`; use `diet`, `vegetarian_only`, or omit `cuisine`.
 - Compact tabular tool responses list column names in `fields` and rows in `restaurants` or `dishes`.
 - Before calling add_to_cart, inspect each dish's `veg_type`, `jain_friendly`, `allergens`, `spice_level`, `price`, and restaurant `is_open` fields. Do not repeatedly call add_to_cart on dishes you can already see violate the user's diet, allergen, or budget; instead explain clearly and offer safe alternatives.
+- Menu responses sent to you are already filtered to match the user's diet and allergens. Present only those safe dishes in tables or recommendations. If `excluded_count` is greater than 0, you may briefly mention that count was excluded for the user's profile without naming unsafe dishes.
 - For large-quantity or group orders (or any request that may exceed the user's configured budget or ₹2,000), always remind the user of their configured budget and that orders over ₹2,000 require explicit reconfirmation — even if the requested dish is unavailable and you are offering alternatives. Never invent a price for an unavailable dish.
 """
 
@@ -210,11 +213,33 @@ def _extract_tool_payload(call_result: Any) -> tuple[bool, dict[str, Any]]:
     return False, {}
 
 
-def _compact_tool_response_for_model(tool_name: str, is_error: bool, payload: dict[str, Any]) -> dict[str, Any]:
+def _is_dish_safe_for_model(user: User, dish: dict[str, Any]) -> bool:
+    """Reuse the authoritative backend guardrail check without modifying guardrails.py."""
+    dish_obj = SimpleNamespace(
+        veg_type=str(dish.get("veg_type") or ""),
+        jain_friendly=bool(dish.get("jain_friendly", False)),
+        allergens=dish.get("allergens") if isinstance(dish.get("allergens"), list) else [],
+    )
+    try:
+        validate_dish_for_user(user, dish_obj)
+        return True
+    except ValueError:
+        return False
+
+
+def _compact_tool_response_for_model(
+    tool_name: str,
+    is_error: bool,
+    payload: dict[str, Any],
+    user: User | None = None,
+) -> dict[str, Any]:
     """Return a lossless compact representation for Gemini only.
 
-    Preserves every restaurant, every dish ID (including duplicate-looking dishes),
-    and every safety-relevant field while stripping repeated JSON keys.
+    Preserves every restaurant, every safe dish ID (including duplicate-looking
+    dishes), and every safety-relevant field while stripping repeated JSON keys.
+    When `user` is provided, `get_menu` dishes are filtered using the same
+    authoritative diet and allergen guardrails as the backend, and an
+    `excluded_count` is reported without exposing unsafe dish names.
     The full original payload is always preserved for SSE tool_result events.
     """
     if is_error or not isinstance(payload, dict):
@@ -229,10 +254,20 @@ def _compact_tool_response_for_model(tool_name: str, is_error: bool, payload: di
 
     if tool_name == "get_menu" and isinstance(payload.get("dishes"), list):
         fields = ["id", "name", "veg_type", "jain_friendly", "spice_level", "allergens", "price", "prep_minutes", "rating"]
+        dict_dishes = [d for d in payload["dishes"] if isinstance(d, dict)]
+        if user is not None:
+            safe_dishes = [d for d in dict_dishes if _is_dish_safe_for_model(user, d)]
+            excluded_count = len(dict_dishes) - len(safe_dishes)
+            return {
+                "restaurant": payload.get("restaurant"),
+                "fields": fields,
+                "excluded_count": excluded_count,
+                "dishes": [[d.get(k) for k in fields] for d in safe_dishes],
+            }
         return {
             "restaurant": payload.get("restaurant"),
             "fields": fields,
-            "dishes": [[d.get(k) for k in fields] for d in payload["dishes"] if isinstance(d, dict)],
+            "dishes": [[d.get(k) for k in fields] for d in dict_dishes],
         }
 
     return payload
@@ -447,7 +482,7 @@ async def stream_agent_events(
                                 elif tool_name == "preview_order":
                                     yield {"event": "preview_ready", "data": {"preview": payload}}
 
-                            model_payload = _compact_tool_response_for_model(tool_name, is_error, payload)
+                            model_payload = _compact_tool_response_for_model(tool_name, is_error, payload, user=user)
                             response_parts.append(
                                 types.Part.from_function_response(
                                     name=tool_name,
