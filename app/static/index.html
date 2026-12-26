@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Twiggy Genie — Editorial Indian Food Concierge</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <!-- Mobile Top Header -->
+  <header class="mobile-header">
+    <a class="brand-lockup" href="/" aria-label="Twiggy Genie home">
+      <svg class="brand-mark" viewBox="0 0 32 32" width="26" height="26" aria-hidden="true">
+        <path fill="currentColor" fill-rule="evenodd" clip-rule="evenodd" d="M16 4c-3.8 0-6.6 2.8-6.6 6.4 0 1.4.4 2.7 1.1 3.7C6.8 15.2 4 18.2 4 22h24c0-3.8-2.8-6.8-6.5-7.9.7-1 1.1-2.3 1.1-3.7C22.6 6.8 19.8 4 16 4zm0 3.2c1.9 0 3.4 1.5 3.4 3.4 0 1.4-.9 2.6-2.1 3.1-.4-.1-.9-.1-1.3-.1s-.9 0-1.3.1c-1.2-.5-2.1-1.7-2.1-3.1 0-1.9 1.5-3.4 3.4-3.4zM6 24.5h20a1.5 1.5 0 0 1 0 3H6a1.5 1.5 0 0 1 0-3z"/>
+      </svg>
+      <span class="brand-wordmark">Twiggy <span>Genie</span></span>
+    </a>
+    <button id="mobileProfileBtn" class="rail-chip-btn" type="button" aria-label="Open profile settings">
+      <span class="live-dot" id="mobileStatusDot"></span>
+      <span id="mobileProfileText">Profile</span>
+    </button>
+  </header>
+
+  <nav class="mobile-tabs" aria-label="Workspace view">
+    <button class="mobile-tab active" data-tab="chat" type="button">Concierge</button>
+    <button class="mobile-tab" data-tab="cart" type="button">
+      Cart &amp; Order <span id="mobileCartBadge" class="count-pill">0</span>
+    </button>
+  </nav>
+
+  <div class="app-shell">
+    <!-- Left Deep Forest Brand Rail -->
+    <aside class="brand-rail" aria-label="Twiggy Genie navigation">
+      <div class="rail-top">
+        <a class="brand-lockup" href="/" aria-label="Twiggy Genie home">
+          <svg class="brand-mark" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
+            <path fill="currentColor" fill-rule="evenodd" clip-rule="evenodd" d="M16 4c-3.8 0-6.6 2.8-6.6 6.4 0 1.4.4 2.7 1.1 3.7C6.8 15.2 4 18.2 4 22h24c0-3.8-2.8-6.8-6.5-7.9.7-1 1.1-2.3 1.1-3.7C22.6 6.8 19.8 4 16 4zm0 3.2c1.9 0 3.4 1.5 3.4 3.4 0 1.4-.9 2.6-2.1 3.1-.4-.1-.9-.1-1.3-.1s-.9 0-1.3.1c-1.2-.5-2.1-1.7-2.1-3.1 0-1.9 1.5-3.4 3.4-3.4zM6 24.5h20a1.5 1.5 0 0 1 0 3H6a1.5 1.5 0 0 1 0-3z"/>
+          </svg>
+          <span class="brand-wordmark">Twiggy <span>Genie</span></span>
+        </a>
+        <p class="rail-tagline">Personal food concierge</p>
+
+        <nav class="rail-nav" aria-label="Primary sections">
+          <button class="rail-link active" id="navConciergeBtn" type="button">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            <span>Concierge</span>
+          </button>
+          <button class="rail-link" id="navExploreBtn" type="button">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <span>Find restaurants</span>
+          </button>
+          <button class="rail-link" id="navCartBtn" type="button">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+            <span>Your cart</span>
+            <span id="railCartBadge" class="rail-count">0</span>
+          </button>
+        </nav>
+      </div>
+
+      <div class="rail-bottom">
+        <div class="diner-card" id="dinerCard">
+          <div class="diner-card-head">
+            <span class="live-dot" id="statusDot"></span>
+            <span class="diner-label">Active diner</span>
+          </div>
+          <div id="profileChipText" class="diner-summary">Not configured yet</div>
+          <div id="profileAllergens" class="diner-allergens"></div>
+          <button id="profileChipBtn" class="btn btn-rail-outline btn-sm btn-block" type="button">
+            Edit profile
+          </button>
+        </div>
+
+        <button id="newChatBtn" class="rail-subtle-btn" type="button">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+          <span>New conversation</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Center Concierge Workspace -->
+    <main class="concierge-panel active" id="chatPanel" aria-label="Chat with Genie">
+      <div class="chat-scroll" id="chatScroll">
+        <!-- Editorial Opening -->
+        <section class="editorial-opening" id="emptyState">
+          <div class="opening-copy">
+            <h1 class="opening-title">Dinner, thoughtfully chosen for you.</h1>
+            <p class="opening-lead">
+              Ask Genie for menus across your city. Every dish is checked against your diet,
+              allergens, and budget before it reaches your cart.
+            </p>
+            <div class="starter-list">
+              <button class="starter-btn" type="button" data-prompt="Find vegetarian restaurants in Chennai and show me the top-rated menu.">
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                <span>Explore veg restaurants</span>
+              </button>
+              <button class="starter-btn" type="button" data-prompt="Show me safe dishes under ₹300 that fit my profile.">
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                <span>Safe dishes under ₹300</span>
+              </button>
+              <button class="starter-btn" type="button" data-prompt="What is currently in my cart?">
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/></svg>
+                <span>Review my cart</span>
+              </button>
+              <button class="starter-btn" type="button" data-prompt="Preview my order so I can review and confirm it.">
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="m9 15 2 2 4-4"/></svg>
+                <span>Preview my order</span>
+              </button>
+            </div>
+          </div>
+
+          <figure class="opening-media">
+            <img
+              src="/static/images/hero-table.jpg"
+              alt="Crispy golden masala dosa with coconut chutney, sambar, and filter coffee on warm linen"
+              class="opening-photo"
+              loading="eager"
+            />
+          </figure>
+        </section>
+
+        <!-- Chat Thread -->
+        <div class="messages" id="messages"></div>
+      </div>
+
+      <div id="chatErrorBanner" class="inline-banner error hidden" role="alert"></div>
+
+      <div class="composer-wrap">
+        <form id="chatForm" class="composer" autocomplete="off">
+          <textarea
+            id="chatInput"
+            rows="1"
+            placeholder="Ask Genie for restaurants, menus, or safe dishes…"
+            maxlength="4000"
+            aria-label="Message Genie"
+          ></textarea>
+          <button id="sendBtn" class="btn btn-primary send-btn" type="submit">
+            <span class="send-label">Send</span>
+          </button>
+        </form>
+        <p class="composer-hint">
+          Diet, allergen, and budget checks run on the server. Orders never place without your explicit confirmation.
+        </p>
+      </div>
+    </main>
+
+    <!-- Right Order & Cart Drawer -->
+    <aside class="order-drawer" id="cartPanel" aria-label="Cart and order status">
+      <!-- Live Cart -->
+      <section class="drawer-section">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title">Your Cart</h2>
+            <p class="section-sub">Synced live with backend</p>
+          </div>
+          <button id="refreshCartBtn" class="btn btn-quiet btn-sm" type="button">Refresh</button>
+        </div>
+
+        <div id="cartItems" class="cart-items">
+          <p class="muted-empty">Your cart is empty. Ask Genie for a menu or tap Add on any dish.</p>
+        </div>
+
+        <div class="cart-summary">
+          <div class="total-row">
+            <span>Subtotal</span>
+            <strong id="cartTotal" class="num">₹0</strong>
+          </div>
+          <button id="previewOrderBtn" class="btn btn-primary btn-block" type="button" disabled>
+            Preview Order
+          </button>
+        </div>
+      </section>
+
+      <!-- Order Preview & Explicit Confirmation -->
+      <section id="previewCard" class="drawer-section preview-box hidden" aria-live="polite">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title">Confirm Order</h2>
+            <p class="section-sub">Explicit click required</p>
+          </div>
+          <span id="previewCountdown" class="timer-pill num">05:00</span>
+        </div>
+        <div id="previewBody" class="preview-body"></div>
+        <div class="stack-actions">
+          <button id="confirmOrderBtn" class="btn btn-primary btn-block" type="button">
+            Confirm &amp; Place Order
+          </button>
+          <button id="cancelPreviewBtn" class="btn btn-outline btn-block" type="button">
+            Cancel Preview
+          </button>
+        </div>
+      </section>
+
+      <!-- Active Order Timeline -->
+      <section id="orderCard" class="drawer-section hidden" aria-live="polite">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title">Order <span id="orderIdText" class="num">#—</span></h2>
+            <p class="section-sub" id="orderTotalText">Total: ₹0</p>
+          </div>
+          <span id="orderStatusBadge" class="status-pill">PLACED</span>
+        </div>
+        <ol class="timeline" id="orderStepper">
+          <li data-step="PLACED">Placed</li>
+          <li data-step="ACCEPTED">Accepted</li>
+          <li data-step="PREPARING">Preparing</li>
+          <li data-step="OUT_FOR_DELIVERY">On the way</li>
+          <li data-step="DELIVERED">Delivered</li>
+        </ol>
+        <div class="row-actions">
+          <button id="refreshOrderBtn" class="btn btn-outline btn-sm" type="button">Refresh</button>
+          <button id="cancelOrderBtn" class="btn btn-danger btn-sm" type="button">Cancel Order</button>
+        </div>
+      </section>
+
+      <div id="sidebarNotice" class="inline-banner hidden" role="status"></div>
+    </aside>
+  </div>
+
+  <!-- Profile / Auth Modal -->
+  <div id="authModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="authModalTitle">Your Dining Profile</h2>
+          <p class="section-sub">Start a fresh isolated session or sign in</p>
+        </div>
+        <button id="closeModalBtn" class="btn-icon hidden" type="button" aria-label="Close modal">✕</button>
+      </div>
+
+      <div class="modal-tabs" role="tablist">
+        <button class="modal-tab active" data-auth-tab="quick" type="button" role="tab">Quick Profile</button>
+        <button class="modal-tab" data-auth-tab="login" type="button" role="tab">Sign In</button>
+        <button class="modal-tab" data-auth-tab="signup" type="button" role="tab">Sign Up</button>
+      </div>
+
+      <div id="authError" class="inline-banner error hidden" role="alert"></div>
+
+      <form id="quickProfileForm" class="auth-form">
+        <div class="form-row">
+          <label for="quickDiet">Diet preference</label>
+          <select id="quickDiet" required>
+            <option value="veg" selected>Vegetarian (veg)</option>
+            <option value="jain">Jain (jain)</option>
+            <option value="eggetarian">Eggetarian (eggetarian)</option>
+            <option value="nonveg">Non-Veg (nonveg)</option>
+          </select>
+        </div>
+        <div class="form-grid-2">
+          <div class="form-row">
+            <label for="quickCity">City</label>
+            <input id="quickCity" type="text" value="Chennai" placeholder="e.g. Chennai" required />
+          </div>
+          <div class="form-row">
+            <label for="quickBudget">Budget (INR)</label>
+            <input id="quickBudget" type="number" min="50" step="10" value="500" required />
+          </div>
+        </div>
+        <div class="form-row">
+          <label for="quickAllergens">Allergens (comma-separated)</label>
+          <input id="quickAllergens" type="text" value="peanut" placeholder="e.g. peanut, dairy" />
+        </div>
+        <button class="btn btn-primary btn-block" type="submit">Start Session</button>
+      </form>
+
+      <form id="loginForm" class="auth-form hidden">
+        <div class="form-row">
+          <label for="loginEmail">Email</label>
+          <input id="loginEmail" type="email" placeholder="you@example.com" required />
+        </div>
+        <div class="form-row">
+          <label for="loginPassword">Password</label>
+          <input id="loginPassword" type="password" placeholder="••••••••" required />
+        </div>
+        <button class="btn btn-primary btn-block" type="submit">Sign In</button>
+      </form>
+
+      <form id="signupForm" class="auth-form hidden">
+        <div class="form-row">
+          <label for="signupEmail">Email</label>
+          <input id="signupEmail" type="email" placeholder="you@example.com" required />
+        </div>
+        <div class="form-row">
+          <label for="signupPassword">Password (min 8 characters)</label>
+          <input id="signupPassword" type="password" minlength="8" placeholder="••••••••" required />
+        </div>
+        <div class="form-grid-2">
+          <div class="form-row">
+            <label for="signupDiet">Diet</label>
+            <select id="signupDiet" required>
+              <option value="veg" selected>veg</option>
+              <option value="jain">jain</option>
+              <option value="eggetarian">eggetarian</option>
+              <option value="nonveg">nonveg</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label for="signupCity">City</label>
+            <input id="signupCity" type="text" value="Chennai" required />
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div class="form-row">
+            <label for="signupBudget">Budget (INR)</label>
+            <input id="signupBudget" type="number" min="50" step="10" value="500" required />
+          </div>
+          <div class="form-row">
+            <label for="signupAllergens">Allergens</label>
+            <input id="signupAllergens" type="text" placeholder="peanut, dairy" />
+          </div>
+        </div>
+        <button class="btn btn-primary btn-block" type="submit">Create Account</button>
+      </form>
+
+      <div class="modal-footer hidden" id="modalSessionFooter">
+        <button id="signOutBtn" class="btn btn-quiet btn-sm" type="button">Sign out &amp; clear session</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>
